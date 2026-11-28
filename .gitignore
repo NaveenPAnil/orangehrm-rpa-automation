@@ -1,0 +1,15 @@
+# Virtual environment
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# Generated files
+exports/*.csv
+logs/*.log
+screenshots/*
+
+# IDE
+.vscode/

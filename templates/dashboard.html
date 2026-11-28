@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>OrangeHRM | Employee Onboarding Robot</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"
+            defer></script>
+</head>
+
+<body>
+
+<header class="header">
+    <div class="container">
+        <h1>Employee Onboarding Robot</h1>
+        <p>OrangeHRM · Dashboard-Driven RPA Automation</p>
+    </div>
+</header>
+
+<main class="container">
+
+    <div class="dashboard">
+
+        <!-- Automation inputs -->
+        <section class="panel">
+            <h2>Automation Inputs</h2>
+            <p class="muted">Enter the credentials and employee details.</p>
+
+            <form id="automation-form"
+                  action="{{ url_for('run_automation') }}"
+                  method="POST">
+
+                <h3>Login Credentials</h3>
+
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username"
+                       placeholder="Enter username"
+                       autocomplete="off" required>
+
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password"
+                       placeholder="Enter password"
+                       autocomplete="current-password" required>
+
+                <h3>Employee Details</h3>
+
+                <label for="first_name">First Name</label>
+                <input type="text" id="first_name" name="first_name"
+                       placeholder="Enter first name"
+                       maxlength="30" required>
+
+                <label for="last_name">Last Name</label>
+                <input type="text" id="last_name" name="last_name"
+                       placeholder="Enter last name"
+                       maxlength="30" required>
+
+                <label for="employee_id">Employee ID</label>
+                <input type="text" id="employee_id" name="employee_id"
+                       placeholder="Example: EMP124"
+                       maxlength="10"
+                       pattern="[A-Za-z0-9]{1,10}"
+                       title="1 to 10 alphanumeric characters"
+                       required>
+
+                <label class="checkbox">
+                    <input type="checkbox" name="headless" value="true"
+                           {% if headless %}checked{% endif %}>
+                    Run in headless mode
+                </label>
+
+                <button type="submit" id="run-button">
+                    <span id="spinner" class="spinner" hidden></span>
+                    <span id="button-text">Run Automation</span>
+                </button>
+
+                <p id="running-message" class="muted" role="status" hidden>
+                    Automation is running. Please wait.
+                </p>
+
+                {% if validation_error %}
+                    <p class="error-message" role="alert">
+                        {{ validation_error }}
+                    </p>
+                {% endif %}
+
+            </form>
+        </section>
+
+        <!-- Execution results -->
+        <div class="results" aria-live="polite">
+
+            <section class="panel">
+                <div class="section-heading">
+                    <h2>Execution Summary</h2>
+
+                    <span id="run-status"
+                          class="badge {{ result.status if result else 'idle' }}">
+
+                        {% if result %}
+                            {% if result.status == 'success' %}
+                                Completed
+                            {% elif result.status == 'partial' %}
+                                Partial Success
+                            {% else %}
+                                Failed
+                            {% endif %}
+                        {% else %}
+                            Not Started
+                        {% endif %}
+
+                    </span>
+                </div>
+
+                <p id="status-message">
+                    {{ result.message if result else
+                       'Submit the form to start automation.' }}
+                </p>
+
+                <div class="metrics">
+                    <div class="metric">
+                        <span>Execution Time</span>
+                        <strong>
+                            {{ result.duration ~ 's' if result else '—' }}
+                        </strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Extracted Records</span>
+                        <strong>
+                            {{ result.record_count if result else '—' }}
+                        </strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Verified Employee</h2>
+
+                {% if result and result.employee %}
+
+                    <dl class="employee-details">
+                        <dt>Employee ID</dt>
+                        <dd>{{ result.employee.employee_id }}</dd>
+
+                        <dt>First Name</dt>
+                        <dd>{{ result.employee.first_name }}</dd>
+
+                        <dt>Last Name</dt>
+                        <dd>{{ result.employee.last_name }}</dd>
+                    </dl>
+
+                {% else %}
+                    <p class="muted">No verified employee details available.</p>
+                {% endif %}
+            </section>
+
+            <section class="panel">
+                <h2>Activity Log</h2>
+
+                <pre id="activity-log">{% if result %}{{ result.logs | join('\n') }}{% else %}Waiting for automation to start...{% endif %}</pre>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Extracted employee records -->
+    <section class="panel records-panel">
+
+        <div class="section-heading">
+            <h2>Extracted Employee Records</h2>
+
+            {% if result and result.csv_available %}
+                <a class="download-button"
+                   href="{{ url_for('download_csv') }}">
+                    Download CSV
+                </a>
+            {% endif %}
+        </div>
+
+        {% if result and result.employees %}
+
+            <p class="muted">
+                Total records: {{ result.record_count }}
+                {% if result.employee %}
+                    · Newly created employee highlighted
+                {% endif %}
+            </p>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            {% for column in result.employees[0].keys() %}
+                                <th scope="col">{{ column }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for employee in result.employees %}
+
+                            <tr class="{% if result.employee and
+                                employee['Employee ID'] ==
+                                result.employee.employee_id %}new-employee{% endif %}">
+
+                                {% for value in employee.values() %}
+                                    <td>{{ value if value else '—' }}</td>
+                                {% endfor %}
+
+                            </tr>
+
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        {% else %}
+            <p class="muted">No employee records available.</p>
+        {% endif %}
+
+    </section>
+
+</main>
+
+<footer>
+    OrangeHRM RPA Automation · Python · Flask · Selenium
+</footer>
+
+</body>
+</html>
