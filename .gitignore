@@ -7,9 +7,7 @@ __pycache__/
 .env
 
 # Generated files
-exports/*.csv
 logs/*.log
-screenshots/*
 
 # IDE
 .vscode/
